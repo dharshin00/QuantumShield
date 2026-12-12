@@ -1,0 +1,8 @@
+.env
+.venv
+.runtime
+.git
+frontend
+tests
+*.db
+**/__pycache__

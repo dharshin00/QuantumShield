@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: quantumshield
+      POSTGRES_USER: quantumshield
+      POSTGRES_PASSWORD: ${QS_DB_PASSWORD:?Run the environment setup first}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantumshield -d quantumshield"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - db-data:/var/lib/postgresql/data
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      QS_DATABASE_URL: postgresql+psycopg://quantumshield:${QS_DB_PASSWORD}@db/quantumshield
+      QS_MASTER_KEY: ${QS_MASTER_KEY:?Run the environment setup first}
+      QS_INSECURE_HTTP: ${QS_INSECURE_HTTP:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  db-data:
